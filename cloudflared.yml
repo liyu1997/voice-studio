@@ -1,0 +1,8 @@
+tunnel: 9131d5ca-c9bf-4a9d-ae82-1e46ac1fc821
+credentials-file: ~/.cloudflared/<TUNNEL_ID>.json
+protocol: http2
+loglevel: info
+ingress:
+  - hostname: voice.jujuli.com.cn
+    service: http://127.0.0.1:8788
+  - service: http_status:404

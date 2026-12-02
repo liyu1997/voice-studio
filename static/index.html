@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f7f9">
+<title>剪映网感音色库 · 配音工作台</title>
+<meta name="description" content="163 个剪映/抖音原生网感音色，还支持用文字描述创作或克隆全新音色：选音色、输入文案、一键生成 mp3，并开放 HTTP API 供其他剪辑工具调用。">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2.6.4">
+<script>
+  // 部署在 Cloudflare Pages 时，配音后端指向固定公网地址
+  window.VOICE_API_BASE = location.hostname.endsWith(".pages.dev") ? "https://voice.jujuli.com.cn" : "";
+</script>
+<script src="/voices.js?v=2.6.4" defer></script>
+<script src="/app.js?v=2.6.4" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="/" aria-label="剪映网感音色库首页">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="brand-text"><strong>剪映网感音色库</strong><small>配音工作台</small></span>
+    </a>
+    <div class="top-actions">
+      <span class="online" id="health" title="服务状态"><i></i><span>连接中…</span></span>
+      <button class="ghost factory-btn" id="factoryBtn" type="button" aria-pressed="false" aria-label="音色工厂" title="音色工厂">
+        <svg class="factory-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6"></path><path d="M10 3v5l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 17l-5-9V3"></path><path d="M7.5 14h9"></path></svg>
+        <span class="factory-label">音色工厂</span>
+        <em id="factoryCount">0</em>
+      </button>
+      <button class="ghost shelf-btn" id="shelfBtn" type="button">
+        <svg class="shelf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4-8 4-8-4 8-4Z"></path><path d="m4 12 8 4 8-4"></path><path d="m4 17 8 4 8-4"></path></svg>
+        <span class="shelf-label">试听架</span>
+        <em id="shelfBtnCount">0</em>
+      </button>
+      <button class="ghost" id="apiBtn" type="button"><span class="api-long">API 接入</span><span class="api-short">API</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="libraryMain">
+  <section class="hero">
+    <div class="hero-copy">
+      <h1>选一个音色<br>把文案变成<span class="hl">网感配音</span></h1>
+      <p class="lede">163 个剪映 / 抖音原生声线。试听、置顶、输入文案直接出 mp3；也能作为公共 API，被任何剪辑工具调用。</p>
+      <div class="hero-badges">
+        <span>原生音色 · 非仿声</span>
+        <span>44.1kHz · −16 LUFS</span>
+        <span>免登录 · 免费</span>
+      </div>
+    </div>
+
+    <div class="composer" id="composer">
+      <div class="composer-head">
+        <div class="picked" id="picked">
+          <span class="picked-avatar" id="pickedAvatar">?</span>
+          <div class="picked-info">
+            <strong id="pickedName">还没有选音色</strong>
+            <span id="pickedId">在下面点「选用」，或先输入文案</span>
+          </div>
+        </div>
+        <label class="speed-field">倍速
+          <select id="speedSel" aria-label="配音倍速"></select>
+        </label>
+      </div>
+
+      <label class="sr-only" for="text">配音文案</label>
+      <textarea id="text" maxlength="2000" spellcheck="false"
+        placeholder="输入要配音的文案，例如：今天给你看个好东西。"></textarea>
+
+      <div class="composer-tools">
+        <button class="mini" id="saveTextBtn" type="button" title="把输入框里的文案存进文案库，换设备也能调出来">存入文案库</button>
+        <button class="mini" id="textsBtn" type="button">文案库 <em id="textsBtnCount">0</em></button>
+      </div>
+
+      <div class="composer-foot">
+        <span class="char-count" id="charCount">0 / 2000</span>
+        <span class="gen-hint" id="genHint">先选一个音色</span>
+        <button class="generate" id="genBtn" type="button" disabled>
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="gen-label">生成配音</span>
+        </button>
+      </div>
+
+      <div class="result" id="result" hidden>
+        <div class="result-bar">
+          <span id="resultMeta">生成完成</span>
+          <div class="result-actions">
+            <button class="mini" id="openShelf" type="button" hidden>试听架</button>
+            <button class="mini" id="copyCurl" type="button">复制调用代码</button>
+            <a class="mini primary" id="download" download>下载 MP3</a>
+          </div>
+        </div>
+        <p class="result-error" id="resultError" role="alert" hidden></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="shelf" id="texts" aria-label="文案库" hidden>
+    <div class="shelf-head">
+      <div class="shelf-title">
+        <span class="kicker">SCRIPT LIBRARY</span>
+        <h2>文案库 <span class="shelf-count" id="textsCount">0</span></h2>
+        <p>存过的文案都在这儿，点「填入」放回上方；换浏览器、换手机也能看到。</p>
+      </div>
+      <div class="shelf-tools">
+        <button class="mini" id="textsCollapse" type="button">收起</button>
+      </div>
+    </div>
+    <div class="shelf-body" id="textsBody"></div>
+  </section>
+
+  <section class="shelf" id="shelf" aria-label="试听架" hidden>
+    <div class="shelf-head">
+      <div class="shelf-title">
+        <span class="kicker">TAKE SHELF</span>
+        <h2>试听架 <span class="shelf-count" id="shelfCount">0</span></h2>
+        <p>同一段文案的不同音色版本会自动归到一组，可顺序对比、反复试听。</p>
+      </div>
+      <div class="shelf-tools">
+        <button class="mini" id="shelfCollapse" type="button">收起</button>
+        <button class="mini danger" id="shelfClear" type="button">清空</button>
+      </div>
+    </div>
+    <div class="shelf-body" id="shelfBody"></div>
+  </section>
+
+  <section class="toolbar" aria-label="筛选音色">
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path></svg>
+      <input type="search" id="query" placeholder="搜音色、speaker_id 或场景…" autocomplete="off" aria-label="搜索音色">
+      <kbd>/</kbd>
+    </div>
+    <div class="chips" id="chips" role="tablist" aria-label="音色分类">
+      <button class="chip on" data-f="all" role="tab" aria-selected="true">全部</button>
+      <button class="chip" data-f="pinned" role="tab" aria-selected="false">置顶 <em id="pinCount">0</em></button>
+      <button class="chip" data-f="角色整活" role="tab" aria-selected="false">角色整活</button>
+      <button class="chip" data-f="解说腔" role="tab" aria-selected="false">解说腔</button>
+      <button class="chip" data-f="通用叙述" role="tab" aria-selected="false">通用叙述</button>
+      <button class="chip" data-f="特色" role="tab" aria-selected="false">特色</button>
+      <button class="chip" data-f="男" role="tab" aria-selected="false">男声</button>
+      <button class="chip" data-f="女" role="tab" aria-selected="false">女声</button>
+      <button class="chip" data-f="sp" role="tab" aria-selected="false">推荐倍速</button>
+    </div>
+    <span class="count" id="count">显示 0 / 0</span>
+  </section>
+
+  <section class="library" aria-label="音色列表">
+    <div class="list-head">
+      <h2 id="listTitle">全部音色</h2>
+      <span class="pin-tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-.7 5.2 2.7 2.3v1.5H7v-1.5l2.7-2.3L9 4Z"></path><path d="M12 13v7"></path></svg>点卡片右上角图钉置顶，置顶的会排在最前</span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>没有匹配的音色，换个关键词试试。</p>
+  </section>
+
+  <section class="api-teaser" id="api">
+    <div>
+      <span class="kicker">PUBLIC API</span>
+      <h2>音色不只是网页，也是一个公共能力</h2>
+      <p>一条 HTTP 请求，就能在剪映插件、Python 脚本、快捷指令或任何剪辑工具里，用同一套音色生成 mp3。</p>
+    </div>
+    <div class="teaser-code">
+      <code id="teaserCurl">curl -X POST /api/tts -d '{"text":"你好","voice":"熊二"}'</code>
+      <button class="mini" id="teaserCopy" type="button">复制</button>
+    </div>
+    <button class="ghost light" id="apiBtn2" type="button">查看 API 文档</button>
+  </section>
+</main>
+
+
+<main class="wrap factory-main" id="factoryMain" hidden>
+  <section class="factory-hero">
+    <div>
+      <span class="kicker">VOICE LAB</span>
+      <h1>音色工厂</h1>
+      <p>用一句文字描述创作全新声线，或上传一段原声做克隆。两种方式得到的音色，都能直接在整站和 API 里使用。</p>
+    </div>
+    <button class="ghost" id="factoryClose" type="button">返回音色库</button>
+  </section>
+
+  <div class="factory-grid">
+    <section class="clone-create">
+      <div class="panel-head">
+        <div><h2>创作一个新音色</h2><p>描述你脑海里的声音，或让真人原声变成 AI 音色。</p></div>
+        <span class="step-badge">NEW</span>
+      </div>
+
+      <div class="factory-tabs" id="factoryTabs" role="tablist" aria-label="创作方式">
+        <button class="factory-tab on" type="button" role="tab" aria-selected="true" data-mode="design">✨ 文字创作</button>
+        <button class="factory-tab" type="button" role="tab" aria-selected="false" data-mode="clone">🎙 音频克隆</button>
+      </div>
+
+      <div class="factory-pane" id="designPane" role="tabpanel">
+        <div class="form-row two">
+          <label class="field">音色名称
+            <input id="designName" maxlength="40" placeholder="例如：深夜电台女声 / 老街说书人" autocomplete="off">
+          </label>
+          <label class="field">语言
+            <select id="designLang">
+              <option value="zh" selected>中文</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+            </select>
+          </label>
+        </div>
+        <label class="field full">音色描述
+          <span class="field-hint">越具体越像：性别、年龄、音色、语速、情绪、口音、使用场景</span>
+          <textarea id="designPrompt" maxlength="600" placeholder="例如：三十岁左右的温柔女声，中低音，语速偏慢，尾音带一点气声，适合深夜情感旁白。"></textarea>
+        </label>
+        <div class="prompt-presets" id="designPresets">
+          <span>试试</span>
+          <button class="prompt-chip" type="button" data-prompt="二十多岁的温柔知性女声，中低音，语速偏慢，声音干净，尾音轻，适合情感旁白。">温柔知性女声</button>
+          <button class="prompt-chip" type="button" data-prompt="四十岁左右的低沉磁性男声，语速平稳，吐字清晰，像纪录片解说，声音有厚度。">低沉磁性男声</button>
+          <button class="prompt-chip" type="button" data-prompt="十几岁的活泼元气少女音，音调偏高，语速偏快，尾音上扬，带一点撒娇感。">元气少女音</button>
+          <button class="prompt-chip" type="button" data-prompt="五十岁上下的沧桑大叔音，嗓音略带沙哑，语速慢，娓娓道来，像在讲老街故事。">沧桑大叔音</button>
+          <button class="prompt-chip" type="button" data-prompt="标准普通话新闻女主播，字正腔圆，节奏干脆，语气专业克制，适合资讯播报。">新闻主播女声</button>
+          <button class="prompt-chip" type="button" data-prompt="二十多岁的慵懒随性年轻男声，音调偏低，语速慢，带一点鼻音，像刚睡醒在聊天。">慵懒年轻男声</button>
+        </div>
+        <label class="field full">音色样本文案
+          <span class="field-hint">这段话会被读出来，作为这个音色的样本；之后可以配任意文案</span>
+          <textarea id="designSample" class="short" maxlength="120"></textarea>
+        </label>
+        <div class="form-actions">
+          <span class="design-hint" id="designHint">生成约 30–120 秒 · 本地模型</span>
+          <button class="generate clone-submit" id="designCreateBtn" type="button" disabled>创作音色</button>
+        </div>
+        <p class="form-status" id="designStatus" role="status"></p>
+        <p class="form-error" id="designError" role="alert" hidden></p>
+        <p class="engine-note" id="designEngineNote">本地引擎 · Qwen3-TTS VoiceDesign · 描述和样本不会离开这台 Mac</p>
+      </div>
+
+      <div class="factory-pane" id="clonePane" role="tabpanel" hidden>
+        <div class="form-row two">
+          <label class="field">音色名称
+            <input id="cloneName" maxlength="40" placeholder="例如：我的声音 / 老王" autocomplete="off">
+          </label>
+          <label class="field">语言
+            <select id="cloneLang">
+              <option value="zh" selected>中文</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+            </select>
+          </label>
+        </div>
+        <div class="audio-drop" id="cloneDrop">
+          <input type="file" id="cloneFile" accept="audio/*" hidden>
+          <div class="drop-main">
+            <button class="pick-btn" id="cloneFileBtn" type="button">上传参考音频</button>
+            <button class="rec-btn" id="recordBtn" type="button">● 直接录音</button>
+            <button class="rec-stop" id="recordStop" type="button" hidden>■ 停止 <span id="recordTime">0:00</span></button>
+          </div>
+          <div class="audio-meta" id="cloneAudioMeta">wav / mp3 / m4a / ogg · 3–30 秒 · ≤12MB</div>
+        </div>
+        <div class="audio-actions">
+          <button class="mini" id="cloneRefPlay" type="button" disabled>试听参考</button>
+          <span class="audio-warn" id="cloneAudioWarn"></span>
+        </div>
+        <label class="field full">参考音频的逐字文案
+          <textarea id="cloneTranscript" maxlength="1000" placeholder="把参考音频里说的话一字不差地打出来。例如：今天给你看个好东西，我们马上开始。"></textarea>
+        </label>
+        <div class="form-actions">
+          <label class="check"><input type="checkbox" id="cloneAutoPreview" checked> 创建后自动生成试听</label>
+          <button class="generate clone-submit" id="cloneCreateBtn" type="button" disabled>创建克隆音色</button>
+        </div>
+        <p class="form-status" id="cloneStatus" role="status"></p>
+        <p class="form-error" id="cloneError" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <aside class="clone-tips">
+      <div id="designTips">
+        <span class="kicker">VOICE DESIGN</span>
+        <h2>把「声音的感觉」写清楚，它就能被复刻出来</h2>
+        <ul>
+          <li>写清 <b>性别 / 年龄 / 音色</b>：低沉、清亮、沙哑、气声…</li>
+          <li>再补 <b>语速 / 情绪 / 口音 / 场景</b>，1–3 句就够。</li>
+          <li>不要说「像某某明星」，用声音特征描述更稳。</li>
+          <li>样本文案 <b>10–60 字</b>最稳，会作为这个音色的参考音频。</li>
+          <li>首次生成要加载本地模型，约 <b>30–120 秒</b>。</li>
+          <li>不满意就改描述再创作一版；生成后可试听、可分享。</li>
+        </ul>
+        <div class="tip-engine">本地引擎 · Qwen3-TTS VoiceDesign 1.7B · 4bit<br>创作出的音色和克隆音色一样，支持整站与 API</div>
+      </div>
+      <div id="cloneTips" hidden>
+        <span class="kicker">RECORDING GUIDE</span>
+        <h2>克隆得像不像，参考音频占一半</h2>
+        <ul>
+          <li><b>5–15 秒</b>最稳；至少 3 秒，最多 30 秒。</li>
+          <li>一个人说话，不要有第二个人声、音乐、混响。</li>
+          <li>离麦 10–20cm，正常语速，不要刻意播音。</li>
+          <li>参考文案必须和音频<b>一字不差</b>（不能是改写或摘要）。</li>
+          <li>系统会用本地 whisper 校对；对不上会自动按音频原话更正。</li>
+          <li>只克隆你本人或已获授权的声音，不要用于冒充他人。</li>
+          <li>生成约 <b>20–90 秒</b>；换 8bit 模型约 2–3 分钟。运行时约占 5GB 内存。</li>
+        </ul>
+
+        <details class="tech-note" open>
+          <summary>用什么模型、什么技术做的？</summary>
+          <div class="tech-body">
+            <p><b>默认模型</b>：<code id="cloneModelName">Qwen3-TTS-12Hz-0.6B-Base-4bit</code>，阿里 Qwen3-TTS 的 4bit 量化版，用 Apple <b>MLX</b> 跑在这台 Mac 的 GPU 上。不是剪映通道，也不是云端 API。</p>
+            <p><b>原理</b>：零样本克隆（in-context learning），<b>不训练模型</b>。原声先被 12Hz speech tokenizer 编成 16 层 codec token，再和「逐字稿 + 要合成的文案」拼进同一个 prompt，模型续写目标语音的 token，最后解码成 24kHz 波形。克隆的是音色和说话习惯，不是把原声剪开拼接。</p>
+            <p><b>参考音频</b>：ffmpeg 掐掉首尾静音、高通 70Hz、峰值归一；本地 <code>faster-whisper small</code> 会把音频再听一遍，和你的逐字稿比对，对不上就以识别结果为准——这一步是为了避免前面出现一长段听不清的「呜啦呜啦」。</p>
+            <p><b>输出</b>：ffmpeg 倍速 + −16 LUFS 响度归一，44.1kHz / 128kbps mp3；单次最多 300 字，克隆和创作共用一个队列，一次只跑一个模型。</p>
+            <p><b>可调</b>：音色卡上点「调节」，能改语气起伏（temperature）、稳定性（top_p）、防重复（repetition_penalty），也能把模型换成 <code>0.6B 8bit</code>（量化噪声更小、更自然）或 <code>1.7B</code>（最像，但要 16GB 内存）。</p>
+            <p><b>隐私</b>：参考音频和生成结果都只存在这台 Mac 上；只克隆你本人或已获授权的声音。</p>
+          </div>
+        </details>
+
+        <div class="tip-engine">本地引擎 · Qwen3-TTS Base（MLX）<br>参考音频、逐字稿、试听都不会离开这台 Mac</div>
+      </div>
+    </aside>
+  </div>
+
+  <section class="clone-library">
+    <div class="panel-head">
+      <div><h2>我的音色 <span class="shelf-count" id="cloneListCount">0</span></h2><p>文字创作和音频克隆都在这里；可以试听、用于配音、分享或删除。</p></div>
+      <button class="mini" id="cloneRefresh" type="button">刷新</button>
+    </div>
+    <div class="clone-list" id="cloneList"></div>
+    <p class="clone-empty" id="cloneEmpty">还没有自建音色。写一句描述，或录一段原声，马上就能拥有一个新音色。</p>
+  </section>
+
+  <section class="clone-share">
+    <div>
+      <span class="kicker">ANY DEVICE</span>
+      <h2>在其他设备上继续用</h2>
+      <p>自建音色保存在服务端，手机、平板或另一台电脑打开同一个网址，就能在「我的音色」里看到并生成；点任意音色的「复制链接」，对方打开后会自动选中它。</p>
+    </div>
+    <div class="share-actions">
+      <button class="mini primary" id="copySite" type="button">复制站点链接</button>
+      <button class="mini" id="copyApi" type="button">复制 API 地址</button>
+    </div>
+    <p class="share-warn">生成由这台 Mac 的本地克隆模型执行：Mac 关机或断网时，其他设备无法生成；克隆档案、试听架和已生成的音频仍保存在这里。</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <span>音色来自剪映 / 抖音云端 TTS · 仅用于个人创作，商用请自行确认角色声线授权</span>
+    <span class="foot-right"><a href="/api" target="_blank" rel="noopener">API</a> · <a href="/api/health" target="_blank" rel="noopener">状态</a></span>
+  </div>
+</footer>
+
+<dialog id="apiDialog" class="api-dialog">
+  <div class="dialog-head">
+    <div>
+      <span class="kicker">PUBLIC API</span>
+      <h2>把音色接进你的剪辑流程</h2>
+    </div>
+    <button class="close" id="dialogClose" type="button" aria-label="关闭">✕</button>
+  </div>
+  <p class="dialog-lede">同一个接口，网页、脚本、剪辑工具都能用。返回的响应体就是 mp3 二进制，直接存文件即可。</p>
+
+  <div class="api-block">
+    <span class="api-label">API 地址</span>
+    <div class="code-line"><code id="apiBase">—</code><button class="mini" data-copy="apiBase" type="button">复制</button></div>
+  </div>
+
+  <div class="api-block" id="keyBlock" hidden>
+    <span class="api-label">API KEY</span>
+    <div class="key-row">
+      <input type="password" id="apiKeyInput" placeholder="服务开启校验时填入" autocomplete="off">
+      <button class="mini" id="saveKey" type="button">保存</button>
+    </div>
+  </div>
+
+  <table class="api-table">
+    <thead><tr><th>方法</th><th>路径</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><b>GET</b></td><td><code>/api/voices</code></td><td>全部音色（名称、speaker_id、推荐倍速）</td></tr>
+      <tr><td><b>POST</b></td><td><code>/api/tts</code></td><td>JSON：<code>{text, voice, speed?, save?}</code> → mp3</td></tr>
+      <tr><td><b>GET</b></td><td><code>/api/tts?text=…&amp;voice=…</code></td><td>查询参数版，方便浏览器 / 快捷指令</td></tr>
+      <tr><td><b>GET</b></td><td><code>/api/library</code></td><td>试听架列表（服务端持久化）</td></tr>
+      <tr><td><b>GET</b></td><td><code>/api/library/{id}.mp3</code></td><td>播放 / 下载已保存音频</td></tr>
+      <tr><td><b>DELETE</b></td><td><code>/api/library/{id}</code></td><td>删除一条试听架记录</td></tr>
+      <tr><td><b>GET</b></td><td><code>/api/clones</code></td><td>我的自建音色（创作 + 克隆）</td></tr>
+      <tr><td><b>POST</b></td><td><code>/api/clones</code></td><td>创建克隆音色（音频 base64）</td></tr>
+      <tr><td><b>POST</b></td><td><code>/api/clones/{id}/preview</code></td><td>生成克隆试听 → <code>job</code></td></tr>
+      <tr><td><b>POST</b></td><td><code>/api/clones/{id}/tts</code></td><td>异步克隆合成 → <code>job</code></td></tr>
+      <tr><td><b>GET</b></td><td><code>/api/clones/jobs/{job}</code></td><td>轮询克隆任务状态</td></tr>
+      <tr><td><b>GET</b></td><td><code>/api/clones/jobs/{job}/audio</code></td><td>任务完成后的 mp3</td></tr>
+      <tr><td><b>POST</b></td><td><code>/api/designs</code></td><td>按文字描述创作音色：<code>{name, prompt, sample_text?, language?}</code> → <code>job</code></td></tr>
+      <tr><td><b>GET</b></td><td><code>/api/designs/jobs/{job}</code></td><td>轮询音色创作任务</td></tr>
+      <tr><td><b>GET</b></td><td><code>/api/designs/jobs/{job}/audio</code></td><td>创作完成后的音色样本 mp3</td></tr>
+      <tr><td><b>GET</b></td><td><code>/api/health</code></td><td>健康检查</td></tr>
+    </tbody>
+  </table>
+
+  <div class="api-block">
+    <div class="api-block-head"><span class="api-label">curl</span><button class="mini" data-copy="curlExample" type="button">复制</button></div>
+    <pre id="curlExample"></pre>
+  </div>
+
+  <div class="api-block">
+    <div class="api-block-head"><span class="api-label">Python</span><button class="mini" data-copy="pyExample" type="button">复制</button></div>
+    <pre id="pyExample"></pre>
+  </div>
+
+  <div class="api-block">
+    <div class="api-block-head"><span class="api-label">JavaScript</span><button class="mini" data-copy="jsExample" type="button">复制</button></div>
+    <pre id="jsExample"></pre>
+  </div>
+
+  <p class="dialog-note" id="dialogNote"></p>
+</dialog>
+
+
+<div class="player-dock is-empty" id="playerDock" aria-label="固定播放器">
+  <div class="player-subs" id="playerSubs" hidden>
+    <div class="wrap subs-head">
+      <div><strong>字幕</strong><span id="subsMeta">按字数估算时间，点句子可跳转</span></div>
+      <button class="pbtn" id="subsClose" type="button">收起</button>
+    </div>
+    <div class="wrap subs-body" id="subsBody"></div>
+  </div>
+  <div class="player-progress">
+    <input type="range" id="playerSeek" min="0" max="1000" value="0" step="1" aria-label="播放进度" disabled>
+  </div>
+  <div class="wrap player-main">
+    <button class="player-toggle" id="playerToggle" type="button" aria-label="播放" disabled>▶</button>
+    <div class="player-now">
+      <div class="player-headline">
+        <strong id="playerTitle">还没有载入音频</strong>
+        <span class="player-source" id="playerSource" hidden></span>
+      </div>
+      <span class="player-sub" id="playerSub">生成配音或点试听，都会在这条播放器里播放</span>
+    </div>
+    <div class="player-time"><span id="playerCur">0:00</span><span class="sep">/</span><span id="playerDur">0:00</span></div>
+    <div class="player-controls">
+      <button class="pbtn" id="playerBack" type="button" title="后退 5 秒" disabled>−5s</button>
+      <button class="pbtn" id="playerFwd" type="button" title="前进 5 秒" disabled>+5s</button>
+      <label class="pfield">倍速
+        <select id="playerRate" disabled>
+          <option value="0.75">0.75×</option>
+          <option value="0.9">0.9×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.1">1.1×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+          <option value="1.75">1.75×</option>
+          <option value="2">2×</option>
+        </select>
+      </label>
+      <button class="pbtn" id="playerLoop" type="button" title="循环播放" disabled>↻</button>
+      <div class="pvolume">
+        <button class="pbtn" id="playerMute" type="button" title="静音" disabled>🔊</button>
+        <input type="range" id="playerVol" min="0" max="100" value="80" aria-label="音量" disabled>
+      </div>
+      <button class="pbtn psub-btn" id="playerSubBtn" type="button" aria-pressed="false" disabled>字幕</button>
+      <a class="pbtn pdownload" id="playerDownload" href="#" download hidden>下载</a>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

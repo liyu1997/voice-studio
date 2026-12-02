@@ -1,0 +1,12 @@
+/app.js
+  Cache-Control: no-store
+/style.css
+  Cache-Control: no-store
+/voices.js
+  Cache-Control: no-store
+/index.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/audio/*
+  Cache-Control: public, max-age=604800

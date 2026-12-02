@@ -1,0 +1,15 @@
+# 运行期数据（不纳入版本控制）
+cache/
+clones/
+library/
+texts/
+logs/
+__pycache__/
+*.pyc
+.venv/
+.env
+*.log
+
+# 隧道凭据（绝对不要提交）
+*.json
+!data/voices.json
